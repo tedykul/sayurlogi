@@ -7,6 +7,27 @@ import { formatIDR } from "@/lib/mock-data";
 export const dynamic = "force-dynamic";
 
 // ============================================================
+// C9: escapeHtml — prevent stored XSS in PDF export.
+// ============================================================
+// Coupon code + note are admin-controlled and could contain
+// arbitrary HTML/JS. Although the C9 input validator now blocks
+// non-alphanumeric codes, this is a defense-in-depth escape in
+// case legacy data (created before the validator) exists in the
+// DB, or in case any field is added later that we forget to
+// validate. ALL user-content fields interpolated into the HTML
+// template MUST go through this function.
+// ============================================================
+function escapeHtml(input: unknown): string {
+  if (input === null || input === undefined) return "";
+  return String(input)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ============================================================
 // GET  /api/admin/coupons/export-pdf?ids=id1,id2,id3
 // POST /api/admin/coupons/export-pdf   { ids: string[] }
 // ============================================================
@@ -73,6 +94,10 @@ async function buildPdf(ids: string[]): Promise<NextResponse> {
           : c.type === "fixed"
             ? `${formatIDR(c.value)} OFF`
             : "GRATIS ONGKIR";
+      // C9: Escape ALL user-content fields interpolated into HTML.
+      // `code` is the primary XSS vector — even with the input
+      // validator, legacy DB rows may still contain unsafe chars.
+      const safeCode = escapeHtml(c.code);
       return `<div class="coupon-card">
   <div class="coupon-header">
     <h1>🌿 SayurLogi</h1>
@@ -80,7 +105,7 @@ async function buildPdf(ids: string[]): Promise<NextResponse> {
   </div>
   <div class="coupon-body">
     <div class="discount">${discountText}</div>
-    <div class="code">${c.code}</div>
+    <div class="code">${safeCode}</div>
     ${c.minOrder > 0 ? `<p class="min-order">Min. belanja ${formatIDR(c.minOrder)}</p>` : ""}
     ${c.expiresAt ? `<p class="expires">s/d ${new Date(c.expiresAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</p>` : ""}
     <div class="qr"><img src="${c.qrDataUrl}" alt="QR" /></div>

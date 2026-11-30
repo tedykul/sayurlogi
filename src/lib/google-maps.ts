@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { decrypt } from "@/lib/integration-config";
+import { safeDecrypt } from "@/lib/integration-config";
 
 // ============================================================
 // Google Maps — server-side geocoding + distance calculation.
@@ -41,12 +41,10 @@ export async function getMapsSettings(): Promise<MapsSettings> {
     const map: Record<string, string> = {};
     rows.forEach((r) => {
       if (r.key === KEYS.API_KEY && r.isSecret) {
-        // Decrypt the API key
-        try {
-          map[r.key] = decrypt(r.value);
-        } catch {
-          map[r.key] = r.value; // fallback: use raw value
-        }
+        // C13: safeDecrypt — returns "" on failure (was: raw ciphertext,
+        // which leaked the encrypted blob and would be sent to Google as
+        // an "API key" — both broken and a small info leak).
+        map[r.key] = safeDecrypt(r.key, r.value);
       } else {
         map[r.key] = r.value;
       }

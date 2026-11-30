@@ -8,12 +8,24 @@ import crypto from "crypto";
 // edited via admin UI without restarting the server.
 //
 // Priority: DB > env vars > empty
-// Secrets (isSecret=true) are encrypted with AES-256-CBC.
+// Secrets (isSecret=true) are encrypted with AES-256-GCM
+// (C13: migrated from AES-256-CBC; GCM provides authenticated
+// encryption — integrity + confidentiality).
 // Encryption key: INTEGRATION_ENCRYPTION_KEY env var
 //   (fallback: derived from NEXTAUTH_SECRET for dev convenience)
 //
 // In-memory cache: loaded once, refreshed on save.
 // ============================================================
+
+// C13: AES-256-GCM (authenticated encryption).
+// - 12-byte IV (GCM standard)
+// - 16-byte auth tag (integrity check)
+// - Format: iv_hex:auth_tag_hex:ciphertext_hex (3 parts)
+// - Legacy CBC values (iv_hex:ciphertext_hex, 2 parts) are still
+//   decryptable for migration; new writes always use GCM.
+const ALGO = "aes-256-gcm";
+const IV_LENGTH = 12; // GCM standard IV length
+const TAG_LENGTH = 16;
 
 // Security fix: refuse to use publicly known key in production.
 const ENCRYPTION_KEY = (() => {
@@ -28,31 +40,53 @@ const ENCRYPTION_KEY = (() => {
   return key || "dev-encryption-key-change-in-production-32b";
 })();
 
-// Pad/truncate key to 32 bytes for AES-256
+// Pad/truncate key to 32 bytes for AES-256 (SHA-256 derivation).
 function getKey(): Buffer {
   return crypto.createHash("sha256").update(ENCRYPTION_KEY).digest();
 }
 
+// C13: AES-256-GCM (authenticated encryption) — replaces insecure CBC.
+// GCM provides integrity verification: any tampering with ciphertext
+// (or auth tag) is detected and decrypt() throws.
 export function encrypt(text: string): string {
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv("aes-256-cbc", getKey(), iv);
-  let encrypted = cipher.update(text, "utf8", "hex");
-  encrypted += cipher.final("hex");
-  return iv.toString("hex") + ":" + encrypted;
+  const iv = crypto.randomBytes(IV_LENGTH);
+  const cipher = crypto.createCipheriv(ALGO, getKey(), iv);
+  const ct = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  // Format: iv:tag:ciphertext (all hex)
+  return [iv, tag, ct].map((b) => b.toString("hex")).join(":");
 }
 
 export function decrypt(encryptedText: string): string {
-  try {
-    const [ivHex, encrypted] = encryptedText.split(":");
-    if (!ivHex || !encrypted) return encryptedText; // not encrypted (plain text fallback)
-    const iv = Buffer.from(ivHex, "hex");
-    const decipher = crypto.createDecipheriv("aes-256-cbc", getKey(), iv);
-    let decrypted = decipher.update(encrypted, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-    return decrypted;
-  } catch {
-    return encryptedText; // return as-is if decryption fails
+  // C13: No plaintext fallback — if value can't be decrypted, throw.
+  // Previous code returnasswlaintext on failure, allowing an attacker
+  // with DB write access to overwrite encrypted secret with wlaintext
+  // and have the system silently use it.
+  const parts = encryptedText.split(":");
+  if (parts.length === 3) {
+    // GCM format: iv:tag:ct
+    const [ivHex, tagHex, ctHex] = parts;
+    try {
+      const decipher = crypto.createDecipheriv(ALGO, getKey(), Buffer.from(ivHex, "hex"));
+      decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+      return Buffer.concat([decipher.update(Buffer.from(ctHex, "hex")), decipher.final()]).toString("utf8");
+    } catch {
+      throw new Error("Decryption failed (GCM): ciphertext may be tampered");
+    }
   }
+  // Legacy CBC format (iv:ct) — attempt backward-compatible decrypt
+  // for migration. Existing DB rows written before C13 use this format.
+  if (parts.length === 2) {
+    const [ivHex, ctHex] = parts;
+    try {
+      const decipher = crypto.createDecipheriv("aes-256-cbc", getKey(), Buffer.from(ivHex, "hex"));
+      return Buffer.concat([decipher.update(Buffer.from(ctHex, "hex")), decipher.final()]).toString("utf8");
+    } catch {
+      throw new Error("Decryption failed (legacy CBC): re-configure this integration setting");
+    }
+  }
+  // C13: No plaintext fallback — throw instead of returning raw value.
+  throw new Error("Invalid encrypted value format — re-configure this integration setting");
 }
 
 export interface ErpConfig {
@@ -146,6 +180,31 @@ const SECRET_KEYS = new Set([
   EMAIL_KEYS.PASSWORD,
 ]);
 
+/**
+ * C13: Safe wrapper around decrypt() for use in config loaders.
+ * On failure (tampered ciphertext, invalid format, bad legacy value),
+ * logs a warning and returns "" so a single broken secret doesn't
+ * crash the server or break unrelated config keys. Caller then falls
+ * back to env / empty as appropriate.
+ *
+ * Exported so sibling modules (email-service, google-maps, biteship)
+ * can share the same safe-decrypt behavior instead of re-implementing
+ * try/catch (or worse, falling back to the raw ciphertext).
+ */
+export function safeDecrypt(key: string, encryptedValue: string): string {
+  try {
+    return decrypt(encryptedValue);
+  } catch (err) {
+    console.warn(
+      `[integration-config] Failed to decrypt key "${key}" — treating as empty. ` +
+      `Admin should re-save this integration setting to re-encrypt with AES-256-GCM. ` +
+      `Cause:`,
+      err instanceof Error ? err.message : err
+    );
+    return "";
+  }
+}
+
 // In-memory cache
 let cachedConfig: ErpConfig | null = null;
 let cacheLoaded = false;
@@ -179,7 +238,8 @@ export async function loadErpConfig(): Promise<ErpConfig> {
     const rows = await db.integrationConfig.findMany();
     const configMap: Record<string, string> = {};
     rows.forEach((row) => {
-      configMap[row.key] = row.isSecret ? decrypt(row.value) : row.value;
+      // C13: safeDecrypt so one bad secret doesn't abort entire config load
+      configMap[row.key] = row.isSecret ? safeDecrypt(row.key, row.value) : row.value;
     });
 
     cachedConfig = {
@@ -237,7 +297,8 @@ export async function getAllConfigForDisplay(): Promise<Record<string, { value: 
   const result: Record<string, { value: string; isSecret: boolean }> = {};
   rows.forEach((row) => {
     result[row.key] = {
-      value: row.isSecret ? decrypt(row.value) : row.value,
+      // C13: safeDecrypt — show empty string in admin UI on decrypt failure
+      value: row.isSecret ? safeDecrypt(row.key, row.value) : row.value,
       isSecret: row.isSecret,
     };
   });
@@ -270,7 +331,7 @@ export async function getMidtransConfig(): Promise<MidtransConfig> {
   });
   const map: Record<string, string> = {};
   rows.forEach((r) => {
-    map[r.key] = r.isSecret ? decrypt(r.value) : r.value;
+    map[r.key] = r.isSecret ? safeDecrypt(r.key, r.value) : r.value;
   });
   const environment = (map[MIDTRANS_KEYS.ENVIRONMENT] === "production" ? "production" : "sandbox") as
     | "sandbox"
@@ -316,7 +377,7 @@ export async function getWaConfig(): Promise<WaConfig> {
   });
   const map: Record<string, string> = {};
   rows.forEach((r) => {
-    map[r.key] = r.isSecret ? decrypt(r.value) : r.value;
+    map[r.key] = r.isSecret ? safeDecrypt(r.key, r.value) : r.value;
   });
   const providerRaw = map[WA_KEYS.PROVIDER] || "mock";
   const provider = (

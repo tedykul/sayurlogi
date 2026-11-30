@@ -1,5 +1,6 @@
+import { isIP } from "net";
 import { db } from "@/lib/db";
-import { decrypt, setConfigValue } from "@/lib/integration-config";
+import { safeDecrypt, setConfigValue } from "@/lib/integration-config";
 
 // ============================================================
 // Biteship — shipping aggregator API client.
@@ -45,11 +46,9 @@ export async function getBiteshipSettings(): Promise<BiteshipSettings> {
     const map: Record<string, string> = {};
     rows.forEach((r) => {
       if (r.key === KEYS.API_KEY && r.isSecret) {
-        try {
-          map[r.key] = decrypt(r.value);
-        } catch {
-          map[r.key] = r.value;
-        }
+        // C13: safeDecrypt — returns "" on failure (was: raw ciphertext,
+        // which would be sent to Biteship as an "API key").
+        map[r.key] = safeDecrypt(r.key, r.value);
       } else {
         map[r.key] = r.value;
       }
@@ -146,6 +145,34 @@ export async function getRates(req: BiteshipRateRequest): Promise<{
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
+
+    // C8: SSRF protection — Biteship apiUrl is admin-editable and
+    // could be pointed at an internal service. Validate before fetch.
+    try {
+      const parsed = new URL(settings.apiUrl);
+      const hostname = parsed.hostname;
+      if (hostname === "localhost" || hostname === "::1") {
+        return { rates: [], error: "Konfigurasi API URL tidak valid." };
+      }
+      if (isIP(hostname) > 0) {
+        const parts = hostname.split(".").map(Number);
+        if (
+          parts.length === 4 &&
+          (parts[0] === 127 ||
+            parts[0] === 10 ||
+            (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+            (parts[0] === 192 && parts[1] === 168) ||
+            (parts[0] === 169 && parts[1] === 254) ||
+            parts[0] === 0)
+        ) {
+          console.error("[biteship] SSRF blocked: internal IP", hostname);
+          return { rates: [], error: "Konfigurasi API URL tidak valid." };
+        }
+      }
+    } catch (urlErr: any) {
+      console.error("[biteship] Invalid apiUrl:", urlErr?.message || urlErr);
+      return { rates: [], error: "Konfigurasi API URL tidak valid." };
+    }
 
     const res = await fetch(`${settings.apiUrl}/v1/rates/couriers`, {
       method: "POST",

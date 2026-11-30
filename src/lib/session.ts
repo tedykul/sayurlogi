@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -27,6 +27,34 @@ export const SESSION_TTL_DAYS = 7;
 // they don't need to re-login on their personal device.
 export const SESSION_REMEMBER_ME_DAYS = 30;
 const TOKEN_BYTES = 32;
+
+// ============================================================
+// C3: Hash session tokens with SHA-256 before storing in DB.
+// ============================================================
+// SECURITY: The raw token is generated server-side (32 random bytes),
+// returned to the caller (for the httpOnly cookie), and NEVER stored
+// in the DB. Only a SHA-256 hash of the token is persisted in the
+// Session.token column. This matches the resetTokenHash pattern used
+// for password resets in customer-auth.ts.
+//
+// Why: If the DB is compromised (SQL injection, backup leak, read
+// replica exposure, dev/staging snapshot), attackers could otherwise
+// replay any non-expired raw token to hijack active sessions. With
+// hashing, the DB leak reveals only irreversible hashes — the cookie
+// (held only by the legitimate client + the in-memory login response)
+// is required to use a session.
+//
+// Trade-off: existing sessions are invalidated on deploy (their stored
+// values are raw tokens, not hashes, so lookups will miss). Users must
+// re-login once. Acceptable for a security fix.
+//
+// The DB column is still called `token` for schema compatibility —
+// only its semantic meaning changes from "raw token" to "token hash".
+// ============================================================
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 export interface SessionCreateResult {
   token: string;
@@ -67,9 +95,11 @@ export async function createSession(opts: {
   const days = opts.ttlDays ?? SESSION_TTL_DAYS;
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
+  // C3: store SHA-256 hash of the token in DB, not the raw token.
+  // The raw token is returned to the caller below for the cookie.
   await db.session.create({
     data: {
-      token,
+      token: hashToken(token),
       userId: opts.userId ?? null,
       customerId: opts.customerId ?? null,
       email: opts.email ?? null,
@@ -91,8 +121,10 @@ export async function createSession(opts: {
 // ============================================================
 
 export async function getSessionByToken(token: string): Promise<SessionPayload | null> {
+  // C3: hash the input token before lookup, since the DB stores
+  // only the SHA-256 hash (not the raw token).
   const row = await db.session.findUnique({
-    where: { token },
+    where: { token: hashToken(token) },
     select: {
       id: true,
       token: true,
@@ -118,7 +150,9 @@ export async function getSessionByToken(token: string): Promise<SessionPayload |
 // ============================================================
 
 export async function destroySessionByToken(token: string): Promise<void> {
-  await db.session.deleteMany({ where: { token } }).catch(() => {});
+  // C3: hash the input token before lookup, since the DB stores
+  // only the SHA-256 hash (not the raw token).
+  await db.session.deleteMany({ where: { token: hashToken(token) } }).catch(() => {});
 }
 
 // ============================================================

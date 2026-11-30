@@ -161,7 +161,16 @@ export async function verifyAuth(): Promise<AuthResult | null> {
     }
 
     // 2b. Legacy: bearer = ADMIN_PASSWORD env (dev/scripts only).
-    if (ADMIN_PASSWORD && safeCompare(bearer, ADMIN_PASSWORD)) {
+    //     C15: Disabled in production — single shared password is a
+    //     critical single point of failure (no per-user audit, no
+    //     rotation, no 2FA, no bcrypt). Production admins must use
+    //     the User table (email + bcrypt password) via the session
+    //     path above. Kept active in development for curl/scripts.
+    if (
+      process.env.NODE_ENV !== "production" &&
+      ADMIN_PASSWORD &&
+      safeCompare(bearer, ADMIN_PASSWORD)
+    ) {
       return {
         userId: "",
         email: "admin@password-gate",
@@ -186,6 +195,17 @@ export async function verifyAdmin(): Promise<boolean> {
 // ============================================================
 
 export function verifyPassword(password: string): boolean {
+  // C15: Legacy password gate disabled in production for security.
+  // In production, all admins must use the User table (email + bcrypt
+  // password). The shared ADMIN_PASSWORD env var is a single point of
+  // failure — if it leaks (logs, env dump, backup, ex-employee), anyone
+  // can login as admin with no per-user audit trail, no 2FA, and no
+  // bcrypt cost. Hard-fail here so the gate cannot be used even if the
+  // env var is accidentally set in prod. Kept active in development for
+  // convenience (curl/scripts, local testing without seeded users).
+  if (process.env.NODE_ENV === "production") {
+    return false;
+  }
   if (!ADMIN_PASSWORD) {
     console.error("[admin-auth] ADMIN_PASSWORD env var not set");
     return false;

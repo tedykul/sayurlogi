@@ -52,6 +52,17 @@ export async function POST(req: NextRequest) {
     if (!code) {
       return NextResponse.json({ success: false, message: "Kode kupon wajib diisi." }, { status: 400 });
     }
+    // C9: Validate coupon code — restrict to safe charset to prevent
+    // stored XSS in PDF export (code is interpolated unescaped into
+    // the export-pdf HTML template). Allow uppercase letters, digits,
+    // underscore, dash. Length 3-40 chars.
+    const codeRegex = /^[A-Z0-9_\-]{3,40}$/;
+    if (!codeRegex.test(code)) {
+      return NextResponse.json(
+        { success: false, message: "Kode kupon hanya boleh huruf besar, angka, underscore, dash (3-40 karakter)." },
+        { status: 422 }
+      );
+    }
     if (!["percent", "fixed", "free_shipping"].includes(type)) {
       return NextResponse.json({ success: false, message: "Tipe kupon tidak valid." }, { status: 400 });
     }

@@ -61,6 +61,16 @@ export async function PUT(
       if (!code) {
         return NextResponse.json({ success: false, message: "Kode tidak boleh kosong." }, { status: 400 });
       }
+      // C9: Same charset restriction as POST — prevents stored XSS
+      // in PDF export. Allow uppercase letters, digits, underscore,
+      // dash. Length 3-40 chars.
+      const codeRegex = /^[A-Z0-9_\-]{3,40}$/;
+      if (!codeRegex.test(code)) {
+        return NextResponse.json(
+          { success: false, message: "Kode kupon hanya boleh huruf besar, angka, underscore, dash (3-40 karakter)." },
+          { status: 422 }
+        );
+      }
       // uniqueness check (excluding self)
       const clash = await db.coupon.findUnique({ where: { code } });
       if (clash && clash.id !== id) {

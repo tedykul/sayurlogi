@@ -104,9 +104,45 @@ export async function POST(req: NextRequest) {
     ];
 
     const data: Record<string, string | number | boolean | null> = {};
+
+    // C10: URL fields must use http: or https: protocol — prevents
+    // `javascript:` URI XSS (e.g. welcomeBannerCtaLink =
+    // "javascript:fetch('/api/checkout')") which would execute JS
+    // in customer browsers when they click the welcome banner CTA.
+    // Also covers data: URIs which can embed payloads.
+    const urlFields = [
+      "welcomeBannerCtaLink", "welcomeBannerImage", "aboutImage", "faviconUrl",
+      "socialInstagram", "socialFacebook", "socialTwitter", "socialTiktok", "socialWhatsapp",
+    ];
+
     for (const key of allowedFields) {
       if (key in body) {
         const val = body[key];
+
+        // C10: URL fields — validate protocol is http: or https:
+        if (urlFields.includes(key)) {
+          if (val === null || val === "") {
+            data[key] = null;
+          } else {
+            try {
+              const parsed = new URL(String(val));
+              if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+                return NextResponse.json(
+                  { success: false, message: `URL untuk ${key} harus menggunakan http: atau https:` },
+                  { status: 422 }
+                );
+              }
+              data[key] = String(val);
+            } catch {
+              return NextResponse.json(
+                { success: false, message: `URL tidak valid untuk ${key}` },
+                { status: 422 }
+              );
+            }
+          }
+          continue; // Skip the generic string handling below
+        }
+
         // Allow null (reset to default) or string
         data[key] = val === null || val === "" ? null : String(val);
       }

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { EMAIL_KEYS, decrypt } from "@/lib/integration-config";
+import { EMAIL_KEYS, safeDecrypt } from "@/lib/integration-config";
 import nodemailer from "nodemailer";
 import PDFDocument from "pdfkit";
 import { formatIDR } from "@/lib/mock-data";
@@ -32,7 +32,9 @@ export async function getEmailConfig(): Promise<EmailConfig> {
   });
   const map: Record<string, string> = {};
   rows.forEach((r) => {
-    map[r.key] = r.isSecret ? decrypt(r.value) : r.value;
+    // C13: safeDecrypt — logs warning + returns "" on decrypt failure
+    // (no plaintext fallback, no raw ciphertext leak).
+    map[r.key] = r.isSecret ? safeDecrypt(r.key, r.value) : r.value;
   });
   return {
     host: map[EMAIL_KEYS.HOST] || "",

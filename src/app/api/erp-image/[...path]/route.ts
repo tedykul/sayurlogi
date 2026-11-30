@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getErpConfig } from "@/lib/integration-config";
+import { validateNotInternalUrl } from "@/lib/erpnext";
 
 // ============================================================
 // ERPNext Image Proxy
@@ -81,6 +82,34 @@ export async function GET(
 
   const imagePath = segments.join("/");
 
+  // ============================================================
+  // C7: Path segment validation — block path traversal + dangerous chars.
+  // ============================================================
+  // Path segments come from the URL path and are decoded by Next.js
+  // before reaching this handler. Without validation, an attacker
+  // could supply `..` segments to escape /files/ and read arbitrary
+  // paths on the ERPNext server, or supply control characters /
+  // shell metacharacters to confuse downstream systems.
+  //
+  // Allowed: letters, digits, dots, dashes, slashes, underscores,
+  // spaces, parentheses — covers typical ERPNext filenames
+  // ("Apple Fuji.jpg", "Bayam (1).png") while blocking path
+  // traversal (`..`) and high-risk characters.
+  // ============================================================
+  const SAFE_SEGMENT_RE = /^[A-Za-z0-9._\-/() ]+$/;
+  for (const seg of segments) {
+    if (seg.includes("..")) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    if (!SAFE_SEGMENT_RE.test(seg)) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+  }
+  // Also reject path-level `..` after joining
+  if (imagePath.includes("..")) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
   // Read ERPNext config from DB (admin panel config), not env
   const config = await getErpConfig();
   if (!config.url) {
@@ -150,6 +179,24 @@ export async function GET(
   // Fetch from ERPNext.
   // ============================================================
   try {
+    // C7: SSRF protection — verify the admin-configured ERPNext
+    // URL doesn't point at an internal service before fetching.
+    // validateNotInternalUrl throws on internal IPs / localhost.
+    try {
+      validateNotInternalUrl(erpUrl);
+    } catch (ssrfErr: any) {
+      console.error("[erp-image] SSRF blocked:", ssrfErr.message, "URL:", erpUrl);
+      return new NextResponse(PLACEHOLDER_PNG, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+          "X-ERP-Image-Status": "ssrf-blocked",
+        },
+      });
+    }
+
     const res = await fetch(erpUrl, {
       headers: {
         Authorization: `token ${config.apiKey}:${config.apiSecret}`,

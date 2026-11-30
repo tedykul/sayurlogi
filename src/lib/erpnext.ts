@@ -1,3 +1,4 @@
+import { isIP } from "net";
 import type { Product, Category } from "@/types/grocery";
 import { MOCK_PRODUCTS, MOCK_PRODUCTS_ENRICHED, MOCK_CATEGORIES } from "./mock-data";
 import { getErpConfig, isConfigured, loadErpConfig } from "./integration-config";
@@ -37,6 +38,66 @@ export function erpUrl(path: string, params?: Record<string, string | number | u
   return url.toString();
 }
 
+// ============================================================
+// C7: SSRF Protection — block fetches to internal IPs.
+// ============================================================
+// ERPNext URL is admin-editable (IntegrationConfig table) and
+// used as the fetch target in fetchWithTimeout() + the
+// unauthenticated /api/erp-image/[...path] proxy. Without
+// validation, an attacker (or rogue admin) could point the URL
+// at internal services (169.254.169.254 metadata, internal admin
+// panels, localhost services) and exfiltrate data.
+//
+// This function rejects:
+//   - loopback (127.x.x.x)
+//   - private ranges (10.x, 172.16-31.x, 192.168.x)
+//   - link-local (169.254.x — incl. cloud metadata endpoints)
+//   - 0.x.x.x (current network)
+//   - "localhost" / "::1"
+//
+// Hostnames that resolve to internal IPs via DNS rebinding are
+// NOT blocked here — for full protection, also resolve the
+// hostname and re-check after DNS lookup. Current implementation
+// covers the common attack vectors.
+// ============================================================
+
+/**
+ * C7: Validate URL is not internal (prevents SSRF).
+ * Rejects: loopback (127.x), private (10.x, 172.16-31.x, 192.168.x),
+ * link-local (169.254.x), metadata endpoints.
+ */
+export function validateNotInternalUrl(urlStr: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(urlStr);
+  } catch {
+    throw new Error(`Invalid URL: ${urlStr}`);
+  }
+  const hostname = parsed.hostname;
+
+  // Reject localhost hostnames explicitly
+  if (hostname === "localhost" || hostname === "::1") {
+    throw new Error(`SSRF blocked: localhost`);
+  }
+
+  // If it's an IP literal, check against internal ranges
+  const ipVersion = isIP(hostname);
+  if (ipVersion > 0) {
+    const parts = hostname.split(".").map(Number);
+    if (
+      parts.length === 4 &&
+      (parts[0] === 127 || // loopback
+        parts[0] === 10 || // private class A
+        (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || // private class B
+        (parts[0] === 192 && parts[1] === 168) || // private class C
+        (parts[0] === 169 && parts[1] === 254) || // link-local / metadata
+        parts[0] === 0) // "this" network
+    ) {
+      throw new Error(`SSRF blocked: internal IP ${hostname}`);
+    }
+  }
+}
+
 /** Get warehouse from config (for Delivery Note creation) */
 function getWarehouse(): string {
   return getErpConfig().warehouse;
@@ -49,8 +110,13 @@ function getCompany(): string {
 
 /**
  * Fetch with timeout (5s) so the UI never hangs if ERPNext is offline.
+ *
+ * C7: Validates the URL is not internal before fetching — prevents
+ * SSRF via admin-editable ERPNext URL config.
  */
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 5000) {
+  // C7: SSRF protection — reject internal IPs / localhost before fetch
+  validateNotInternalUrl(url);
   const controller = new AbortController();
   const t = setTimeout(() => controller.abort(), timeoutMs);
   try {
