@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/audit";
@@ -11,10 +12,8 @@ interface Params {
 
 // PUT /api/admin/categories/[id] — update category
 export async function PUT(req: NextRequest, { params }: Params) {
-  if (!(await verifyAdmin())) {
-    await logAdminAction({ action: "unauthorized_attempt", target: "category:update", success: false });
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("categories:write");
+  if (!isAuthResult(auth)) return auth;
   try {
     const { id } = await params;
     const body = await req.json();

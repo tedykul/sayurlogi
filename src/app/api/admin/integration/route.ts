@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import {
   getAllConfigForDisplay,
@@ -100,10 +101,8 @@ export async function GET() {
 // POST — save config. Body may include any of ERPNext, Midtrans,
 // WA, or Email keys. Only provided keys are updated; absent keys stay.
 export async function POST(req: NextRequest) {
-  const auth = await verifyAdmin();
-  if (!auth) {
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("integrations:write");
+  if (!isAuthResult(auth)) return auth;
 
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

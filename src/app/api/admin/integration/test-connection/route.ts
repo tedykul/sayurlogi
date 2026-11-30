@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { getErpConfig, refreshConfig } from "@/lib/integration-config";
 
@@ -15,12 +16,8 @@ import { getErpConfig, refreshConfig } from "@/lib/integration-config";
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  if (!(await verifyAdmin())) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
+  const auth = await requirePermission("integrations:write");
+  if (!isAuthResult(auth)) return auth;
 
   try {
     // Refresh config from DB first (in case admin just saved)

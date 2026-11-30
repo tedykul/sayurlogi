@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/audit";
@@ -10,9 +11,8 @@ export const dynamic = "force-dynamic";
 // ============================================================
 
 export async function GET() {
-  if (!(await verifyAdmin())) {
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("coupons:write");
+  if (!isAuthResult(auth)) return auth;
   try {
     const coupons = await db.coupon.findMany({
       orderBy: { createdAt: "desc" },

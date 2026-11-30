@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyCustomerAuth } from "@/lib/customer-auth";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,29 @@ export async function GET(req: NextRequest) {
     if (email) where.OR.push({ customerEmail: email });
     if (phone) where.OR.push({ customerPhone: phone });
 
+    const auth = await verifyCustomerAuth();
+  if (auth) {
     const orders = await db.order.findMany({
+      where: { customerId: auth.customerId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, trackingId: true, orderNumber: true, status: true, itemsJson: true, total: true, deliveryMethod: true, paymentMethod: true, createdAt: true, customerName: true, estimatedDelivery: true }
+    });
+    const parsed = orders.map(o => ({ ...o, items: typeof o.itemsJson === "string" ? JSON.parse(o.itemsJson) : o.itemsJson }));
+    return NextResponse.json({ success: true, orders: parsed });
+  }
+  const trackingId = searchParams.get("trackingId")?.trim();
+  if ((!email && !phone) || !trackingId) {
+    return NextResponse.json({ success: false, message: "Login diperlukan." }, { status: 401 });
+  }
+  const proofOrder = await db.order.findFirst({
+    where: { trackingId, OR: [{ customerEmail: email }, { customerPhone: phone }] },
+    select: { id: true }
+  });
+  if (!proofOrder) {
+    return NextResponse.json({ success: false, message: "Tracking ID tidak valid." }, { status: 401 });
+  }
+  const orders = await db.order.findMany({
       where,
       orderBy: { createdAt: "desc" },
       take: 50,

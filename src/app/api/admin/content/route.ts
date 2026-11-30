@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { verifyAuth } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/audit";
@@ -39,18 +40,8 @@ export async function GET() {
 // Body: partial SiteSetting fields (only provided fields are updated).
 // Requires auth.
 export async function POST(req: NextRequest) {
-  const auth = await verifyAuth();
-  if (!auth) {
-    await logAdminAction({
-      action: "unauthorized_attempt",
-      target: "content:update",
-      success: false,
-    });
-    return NextResponse.json(
-      { success: false, message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
+  const auth = await requirePermission("content:write");
+  if (!isAuthResult(auth)) return auth;
   try {
     const body = await req.json();
     // Whitelist allowed fields — ignore unknown keys for safety.

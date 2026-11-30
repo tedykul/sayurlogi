@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { sendTestEmail } from "@/lib/email-service";
 
@@ -20,9 +21,8 @@ export const dynamic = "force-dynamic";
 // ============================================================
 
 export async function POST(req: NextRequest) {
-  if (!(await verifyAdmin())) {
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("integrations:write");
+  if (!isAuthResult(auth)) return auth;
 
   try {
     const body = await req.json().catch(() => ({}));

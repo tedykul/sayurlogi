@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { isErpnextConfigured, erpUrl, fetchWithTimeout } from "@/lib/erpnext";
 import { db } from "@/lib/db";
@@ -25,10 +26,8 @@ export const dynamic = "force-dynamic";
 // ============================================================
 
 export async function POST(req: NextRequest) {
-  const auth = await verifyAdmin();
-  if (!auth) {
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("integrations:write");
+  if (!isAuthResult(auth)) return auth;
 
   if (!isErpnextConfigured()) {
     return NextResponse.json(

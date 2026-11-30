@@ -63,6 +63,15 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    // C14: Validate quantity is a positive integer.
+    for (const i of payload.items) {
+      if (!Number.isInteger(i.quantity) || i.quantity <= 0 || i.quantity > 9999) {
+        return NextResponse.json(
+          { success: false, message: "Kuantitas item tidak valid." },
+          { status: 400 }
+        );
+      }
+    }
 
     // ============================================================
     // Soft dedup check (Solusi C) — detect guest checkout using

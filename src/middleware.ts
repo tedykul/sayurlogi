@@ -20,10 +20,12 @@ import { checkStorefrontRateLimit, getBucketForPath } from "@/lib/rate-limit-sto
 
 /** Extract client IP from request headers. */
 function getClientIp(req: NextRequest): string {
+  if (req.ip) return req.ip;
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     // x-forwarded-for can be "client, proxy1, proxy2" — take first
-    return forwarded.split(",")[0].trim();
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
   const realIp = req.headers.get("x-real-ip");
   if (realIp) return realIp.trim();

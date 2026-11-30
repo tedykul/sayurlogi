@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/audit";
@@ -19,10 +20,8 @@ export async function GET() {
 // POST /api/admin/faqs — create new FAQ
 // Body: { question, answer, published?, order? }
 export async function POST(req: NextRequest) {
-  if (!(await verifyAdmin())) {
-    await logAdminAction({ action: "unauthorized_attempt", target: "faq:create", success: false });
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  }
+  const auth = await requirePermission("faqs:write");
+  if (!isAuthResult(auth)) return auth;
   try {
     const { question, answer, published = true, order } = await req.json();
     if (!question || typeof question !== "string" || question.trim().length < 3) {

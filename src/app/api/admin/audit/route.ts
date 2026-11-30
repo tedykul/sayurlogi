@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { getAuditLogs } from "@/lib/audit";
 
@@ -12,12 +13,8 @@ export const dynamic = "force-dynamic";
 //   - success: filter by success status ("true" | "false")
 //   - hours: filter entries from last N hours
 export async function GET(req: NextRequest) {
-  if (!(await verifyAdmin())) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
+  const auth = await requirePermission("audit:read");
+  if (!isAuthResult(auth)) return auth;
   try {
     const { searchParams } = new URL(req.url);
     const limit = parseInt(searchParams.get("limit") || "50", 10);

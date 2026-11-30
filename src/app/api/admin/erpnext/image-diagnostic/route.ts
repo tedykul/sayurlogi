@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requirePermission, isAuthResult } from "@/lib/permissions";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { getErpConfig, refreshConfig } from "@/lib/integration-config";
 import { db } from "@/lib/db";
@@ -47,12 +48,8 @@ interface ProbeResult {
 }
 
 export async function POST(req: Request) {
-  if (!(await verifyAdmin())) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
+  const auth = await requirePermission("integrations:write");
+  if (!isAuthResult(auth)) return auth;
 
   // Refresh config from DB (in case admin just saved)
   await refreshConfig();

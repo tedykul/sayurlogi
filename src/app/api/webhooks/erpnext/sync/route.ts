@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { syncAllFromErpnext } from "@/lib/erpnext-sync";
 
@@ -20,13 +21,20 @@ export const maxDuration = 60;
 export async function POST(req: NextRequest) {
   // Optional: validate secret header
   const expectedSecret = process.env.WEBHOOK_SECRET;
+  if (process.env.NODE_ENV === "production" && !expectedSecret) {
+    console.error("[webhook] FATAL: WEBHOOK_SECRET not set");
+    return NextResponse.json({ success: false, message: "Webhook not configured." }, { status: 503 });
+  }
+  if (!expectedSecret) {
+    console.warn("[webhook] WARNING: WEBHOOK_SECRET not set (dev)");
+  }
   if (expectedSecret) {
-    const providedSecret = req.headers.get("x-sayurlogi-webhook-secret");
-    if (providedSecret !== expectedSecret) {
-      return NextResponse.json(
-        { success: false, message: "Invalid webhook secret" },
-        { status: 401 }
-      );
+    const providedSecret = req.headers.get("x-sayurlogi-webhook-secret") || "";
+    const a = Buffer.from(providedSecret);
+    const b = Buffer.from(expectedSecret);
+    const valid = a.length === b.length && (a.length === 0 || crypto.timingSafeEqual(a, b));
+    if (!valid) {
+      return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
     }
   }
 

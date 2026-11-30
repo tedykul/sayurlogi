@@ -60,7 +60,11 @@ interface LogOptions {
 export async function getClientIp(): Promise<string | null> {
   const headersList = await headers();
   const forwarded = headersList.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
+if (forwarded) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+    if (parts.length > 0) return parts[parts.length - 1];
   const realIp = headersList.get("x-real-ip");
   if (realIp) return realIp.trim();
   return null;
