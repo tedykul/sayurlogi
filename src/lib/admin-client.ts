@@ -255,9 +255,7 @@ export async function adminFetch<T = unknown>(
   };
   // Send Bearer token as fallback in case cookie isn't delivered
   // (service worker, ITP, proxy). verifyAuth checks both paths.
-  if (token) 
-
-  const res = await fetch(url, {
+    const res = await fetch(url, {
     ...options,
     headers,
     credentials: "include",

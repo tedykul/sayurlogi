@@ -195,6 +195,10 @@ export async function POST(req: NextRequest) {
     if (payload.items.length === 0) {
       return NextResponse.json(
         { success: false, message: "Produk di keranjang tidak tersedia lagi. Silakan refresh halaman dan pilih produk lain." },
+
+        { status: 400 }
+      );
+    }
     // H4: Stock check — prevent overselling
     for (const i of payload.items) {
       const dbProduct = validProductMap.get(i.product.itemCode);
@@ -210,9 +214,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-        { status: 400 }
-      );
-    }
 
     // Reject items with invalid price (0 or undefined)
     const invalidPriceItems = payload.items.filter((i) => !i.product.price || i.product.price <= 0);
