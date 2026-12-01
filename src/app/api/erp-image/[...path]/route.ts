@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyAuth } from "@/lib/admin-auth";
 import { getErpConfig } from "@/lib/integration-config";
 import { validateNotInternalUrl } from "@/lib/erpnext";
 
@@ -141,6 +142,15 @@ export async function GET(
 
   // Reconstruct the path as ERPNext expects it
   if (segments[0] === "private" && segments[1] === "files") {
+      // H5: Private files require admin auth
+      const auth = await verifyAuth();
+      if (!auth) {
+        return new NextResponse(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64"), {
+          status: 401,
+          headers: { "Content-Type": "image/png", "X-ERP-Image-Status": "auth-required" }
+        });
+      }
+
     // Private file: /private/files/xxx.jpg
     erpUrl = `${erpBaseUrl}/private/files/${segments.slice(2).map(encodeSeg).join("/")}`;
   } else if (segments[0] === "files") {

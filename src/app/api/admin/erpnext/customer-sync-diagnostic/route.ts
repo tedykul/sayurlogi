@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Diagnostic error." },
+      { success: false, message: "Terjadi kesalahan. Coba lagi." || "Diagnostic error." },
       { status: 500 }
     );
   }

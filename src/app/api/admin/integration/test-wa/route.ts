@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Server error." },
+      { success: false, message: "Terjadi kesalahan. Coba lagi." || "Server error." },
       { status: 500 }
     );
   }

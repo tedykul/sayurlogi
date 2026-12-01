@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
           // Filter published + NOT deletedFromErp — block checkout of
           // items that were removed from ERPNext (deletedFromErp=true).
           where: { itemCode: { in: cartItemCodes }, published: true, deletedFromErp: false },
-          select: { itemCode: true, price: true, name: true, id: true },
+          select: { itemCode: true, price: true, name: true, id: true, stock: true },
         })
       : [];
     const validProductMap = new Map(validProducts.map((p) => [p.itemCode, p]));
@@ -195,6 +195,21 @@ export async function POST(req: NextRequest) {
     if (payload.items.length === 0) {
       return NextResponse.json(
         { success: false, message: "Produk di keranjang tidak tersedia lagi. Silakan refresh halaman dan pilih produk lain." },
+    // H4: Stock check — prevent overselling
+    for (const i of payload.items) {
+      const dbProduct = validProductMap.get(i.product.itemCode);
+      if (!dbProduct) continue;
+      const availableStock = i.variant?.sku
+        ? validVariantMap.get(i.variant.sku)?.stock ?? 0
+        : dbProduct.stock ?? 0;
+      if (i.quantity > availableStock) {
+        return NextResponse.json(
+          { success: false, message: `Stok tidak cukup untuk ${i.product.name}. Tersisa ${availableStock}.` },
+          { status: 400 }
+        );
+      }
+    }
+
         { status: 400 }
       );
     }
@@ -491,7 +506,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Server error" },
+      { success: false, message: "Terjadi kesalahan. Coba lagi." },
       { status: 500 }
     );
   }

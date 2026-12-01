@@ -102,7 +102,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: true, user });
     } catch (err: any) {
       return NextResponse.json(
-        { success: false, message: err.message || "Gagal update user." },
+        { success: false, message: "Terjadi kesalahan. Coba lagi." || "Gagal update user." },
         { status: 400 }
       );
     }

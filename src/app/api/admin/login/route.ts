@@ -73,7 +73,9 @@ export async function POST(req: NextRequest) {
         where: { email: normalizedEmail },
       });
 
-      if (!user || !user.passwordHash || !user.active) {
+      // H1: Dummy bcrypt to equalize timing
+    await bcrypt.compare(password, "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy");
+    if (!user || !user.passwordHash || !user.active) {
         await logAdminAction({
           action: "login_failed",
           target: `login:${normalizedEmail}`,

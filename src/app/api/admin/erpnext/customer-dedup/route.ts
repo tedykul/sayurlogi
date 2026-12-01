@@ -199,7 +199,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Dedup error." },
+      { success: false, message: "Terjadi kesalahan. Coba lagi." || "Dedup error." },
       { status: 500 }
     );
   }

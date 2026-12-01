@@ -188,7 +188,7 @@ export async function loginCustomer(opts: {
     // → instant throw). The dummy hash is a pre-computed bcrypt hash
     // of a random string — we compare the user's password against it
     // so the timing is identical to a real login attempt.
-    await bcrypt.compare(password, "$2b$10$dummyhashplaceholderdummyhashplaceholderdummyhashplacehol");
+    await bcrypt.compare(password, "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy");
     throw new Error("Email atau password salah.");
   }
 

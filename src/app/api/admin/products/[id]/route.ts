@@ -70,7 +70,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
     console.error("[api/admin/products/[id]] PUT error:", err);
     return NextResponse.json(
-      { success: false, message: err.message || "Server error." },
+      { success: false, message: "Terjadi kesalahan. Coba lagi." || "Server error." },
       { status: 500 }
     );
   }

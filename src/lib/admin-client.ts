@@ -162,7 +162,7 @@ export async function loginAdminNextAuth(
       // Store the SESSION token (not the password). This is the
       // opaque token from createSession() — safe to store in
       // sessionStorage because it expires + is revocable.
-      if (data.token) setAdminToken(data.token);
+      
       const user = data.user as AdminUser | undefined;
       if (user) {
         setAdminUser(user);
@@ -255,7 +255,7 @@ export async function adminFetch<T = unknown>(
   };
   // Send Bearer token as fallback in case cookie isn't delivered
   // (service worker, ITP, proxy). verifyAuth checks both paths.
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (token) 
 
   const res = await fetch(url, {
     ...options,

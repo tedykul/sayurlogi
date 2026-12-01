@@ -64,6 +64,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message || "Server error." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Terjadi kesalahan. Coba lagi." || "Server error." }, { status: 500 });
   }
 }

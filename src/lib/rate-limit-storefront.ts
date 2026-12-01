@@ -45,7 +45,10 @@ export const BUCKETS: Record<string, BucketConfig> = {
   payments: { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 10 per 15min
   admin: { limit: 30, windowMs: 60 * 1000, blockMs: 60 * 1000 }, // 30 per 1min
   default: { limit: 60, windowMs: 60 * 1000, blockMs: 60 * 1000 },
-  "customer-check": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 60 per 1min
+  "customer-check": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 },
+  "customer-register": { limit: 5, windowMs: 15 * 60 * 1000, blockMs: 60 * 60 * 1000 },
+  "customer-reset": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 60 * 60 * 1000 },
+  "customer-google": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 60 * 60 * 1000 }, // 60 per 1min
 };
 
 /** Remove expired entries from memory store. */
@@ -171,6 +174,9 @@ export function getBucketForPath(pathname: string, method?: string): string {
 
   // Default for all other API routes
   if (pathname === "/api/customer/check") return "customer-check";
+  if (pathname === "/api/customer/register") return "customer-register";
+  if (pathname === "/api/customer/reset-password") return "customer-reset";
+  if (pathname === "/api/customer/google-login") return "customer-google";
   if (pathname.startsWith("/api/")) return "default";
 
   // Non-API routes (static files, pages) — no rate limit
