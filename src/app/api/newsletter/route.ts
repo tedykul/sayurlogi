@@ -20,7 +20,7 @@ const newsletterSchema = z.object({
 export async function POST(req: NextRequest) {
   let body: unknown;
   try {
-    body = await req.json();
+    body = await req.json().catch(() => ({}));
   } catch {
     return NextResponse.json(
       { success: false, message: "Body request bukan JSON valid." },

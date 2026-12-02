@@ -41,6 +41,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // M7: Replay protection
+    const txnTime = body.transaction_time || body.created_at;
+    if (txnTime) {
+      const t = new Date(txnTime).getTime();
+      if (t && t < Date.now() - 5 * 60 * 1000) {
+        return NextResponse.json({ success: false, message: "Webhook expired." }, { status: 401 });
+      }
+    }
     // Verify signature (security — don't trust unverified payload)
     const valid = await verifyWebhookSignature({
       orderId: midtransOrderId,

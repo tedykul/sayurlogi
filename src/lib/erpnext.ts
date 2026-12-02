@@ -770,7 +770,7 @@ async function doEnsureCustomer(payload: {
   // If found existing → UPDATE phone/name (in case it changed in Next.js)
   if (existingErpName) {
     try {
-      const updateUrl = erpUrl(`/api/resource/Customer/${existingErpName}`);
+      const updateUrl = erpUrl(`/api/resource/Customer/${encodeURIComponent(existingErpName)}`);
       const updatePayload: Record<string, unknown> = {};
       if (payload.customerName) updatePayload.customer_name = payload.customerName;
       if (payload.phone) updatePayload.mobile_no = payload.phone;
@@ -883,7 +883,7 @@ async function syncCustomerAddress(
 
       if (existingAddr) {
         // Update existing
-        const updateUrl = erpUrl(`/api/resource/Address/${existingAddr}`);
+        const updateUrl = erpUrl(`/api/resource/Address/${encodeURIComponent(existingAddr)}`);
         await fetchWithTimeout(
           updateUrl,
           { method: "PUT", body: JSON.stringify(addrPayload) },

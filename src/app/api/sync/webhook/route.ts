@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const doctype = (body.doctype || body.doc_type || "") as string;
     const docName = body.name || body.doc?.name || "";
     const event = body.event || "on_update";

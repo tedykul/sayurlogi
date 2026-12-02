@@ -41,7 +41,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const newStatus = body.status as OrderStatus;
 
     if (!newStatus || !VALID_STATUSES.includes(newStatus)) {

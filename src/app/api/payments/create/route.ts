@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // Creates payment record + returns VA number / payment URL (mock).
 export async function POST(req: NextRequest) {
   try {
-    const { orderId, method } = await req.json();
+    const { orderId, method } = await req.json().catch(() => ({}));
     if (!orderId || !method) {
       return NextResponse.json(
         { success: false, message: "orderId dan method diperlukan." },

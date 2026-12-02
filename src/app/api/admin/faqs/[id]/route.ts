@@ -17,7 +17,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!isAuthResult(auth)) return auth;
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const data: Record<string, unknown> = {};
     if (typeof body.question === "string") {
       if (body.question.trim().length < 3) {

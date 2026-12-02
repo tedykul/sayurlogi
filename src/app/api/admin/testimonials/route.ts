@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const auth = await requirePermission("testimonials:write");
   if (!isAuthResult(auth)) return auth;
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { name, role, avatar, rating, text, location, published = true, order } = body;
 
     // Validation

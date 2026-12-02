@@ -52,7 +52,7 @@ const securityHeaders = [
       "img-src 'self' data: https: blob:",
       "font-src 'self' data:",
       // Allow fetch/XHR to self + HTTPS (ERPNext, Midtrans, Google Maps)
-      "connect-src 'self' https:",
+      "connect-src 'self' https://api.midtrans.com https://app.sandbox.midtrans.com https://api.sandbox.midtrans.com https://maps.googleapis.com https://accounts.google.com",
       "media-src 'self' data:",
       // GIS renders the Sign-In button inside an iframe from
       // accounts.google.com — must be allowed in frame-src.

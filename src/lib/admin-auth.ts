@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import {
@@ -40,12 +41,12 @@ if (process.env.NODE_ENV === "production" && ADMIN_PASSWORD) {
 }
 
 function safeCompare(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
+  try {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch { return false; }
 }
 
 export interface AuthResult {

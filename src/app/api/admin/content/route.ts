@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const auth = await requirePermission("content:write");
   if (!isAuthResult(auth)) return auth;
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     // Whitelist allowed fields — ignore unknown keys for safety.
     const allowedFields = [
       "heroBadge", "heroTitleA", "heroTitleHighlight", "heroTitleB",

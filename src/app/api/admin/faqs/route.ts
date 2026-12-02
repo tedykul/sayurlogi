@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const auth = await requirePermission("faqs:write");
   if (!isAuthResult(auth)) return auth;
   try {
-    const { question, answer, published = true, order } = await req.json();
+    const { question, answer, published = true, order } = await req.json().catch(() => ({}));
     if (!question || typeof question !== "string" || question.trim().length < 3) {
       return NextResponse.json({ success: false, message: "Pertanyaan minimal 3 karakter." }, { status: 422 });
     }

@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const payload: CheckoutPayload = await req.json();
+    const payload: CheckoutPayload = await req.json().catch(() => ({}));
 
     // Phase 2: input validation with length caps (prevent oversized payload DoS)
     const MAX_NAME = 200;
@@ -199,6 +199,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (payload.items.length > 200) { return NextResponse.json({ success: false, message: "Terlalu banyak item (maks 200)." }, { status: 400 }); }
     // H4: Stock check — prevent overselling
     for (const i of payload.items) {
       const dbProduct = validProductMap.get(i.product.itemCode);

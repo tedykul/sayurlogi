@@ -36,9 +36,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!newPassword || newPassword.length < 6) {
+    if (!newPassword || newPassword.length < 8) {
       return NextResponse.json(
-        { success: false, message: "Password baru minimal 6 karakter." },
+        { success: false, message: "Password baru minimal 8 karakter." },
         { status: 400 }
       );
     }

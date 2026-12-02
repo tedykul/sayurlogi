@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const auth = await requirePermission("categories:write");
   if (!isAuthResult(auth)) return auth;
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { name, emoji, description, gradient, published = true, order } = body;
 
     if (!name || typeof name !== "string" || name.trim().length < 2) {

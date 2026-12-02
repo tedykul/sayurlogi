@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const result = await getRates({
       originAddress: body.originAddress || "Makassar, Sulawesi Selatan",
       destinationAddress: body.destinationAddress,
-      items: Array.isArray(body.items) ? body.items : [],
+      items: Array.isArray(body.items) ? body.items.slice(0, 100) : [],
     });
 
     if (result.error) {

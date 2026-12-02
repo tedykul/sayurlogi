@@ -39,12 +39,12 @@ export const BUCKETS: Record<string, BucketConfig> = {
   checkout: { limit: 5, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 5 per 15min
   "admin-login": { limit: 3, windowMs: 5 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 3 per 5min
   "coupon-validate": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 10 per 15min
-  products: { limit: 60, windowMs: 60 * 1000, blockMs: 60 * 1000 }, // 60 per 1min
+  products: { limit: 30, windowMs: 60 * 1000, blockMs: 60 * 1000 }, // 60 per 1min
   contact: { limit: 3, windowMs: 60 * 60 * 1000, blockMs: 60 * 60 * 1000 }, // 3 per 1hour
   newsletter: { limit: 2, windowMs: 60 * 60 * 1000, blockMs: 60 * 60 * 1000 }, // 2 per 1hour
   payments: { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 }, // 10 per 15min
   admin: { limit: 30, windowMs: 60 * 1000, blockMs: 60 * 1000 }, // 30 per 1min
-  default: { limit: 60, windowMs: 60 * 1000, blockMs: 60 * 1000 },
+  default: { limit: 30, windowMs: 60 * 1000, blockMs: 60 * 1000 },
   "customer-check": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 15 * 60 * 1000 },
   "customer-register": { limit: 5, windowMs: 15 * 60 * 1000, blockMs: 60 * 60 * 1000 },
   "customer-reset": { limit: 10, windowMs: 15 * 60 * 1000, blockMs: 60 * 60 * 1000 },

@@ -70,7 +70,7 @@ export async function POST(req: Request) {
   // path like "/private/files/xxx.jpg" or "/files/xxx.jpg").
   let testImagePath: string | null = null;
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     if (typeof body?.testImagePath === "string" && body.testImagePath.trim()) {
       testImagePath = body.testImagePath.trim();
     }

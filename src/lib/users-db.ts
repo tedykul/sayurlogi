@@ -82,7 +82,7 @@ export async function createUser(input: CreateUserInput): Promise<AdminUserRow> 
   const email = normalizeEmail(input.email);
   if (!email) throw new Error("Email diperlukan");
   if (!isValidPassword(input.password))
-    throw new Error("Password minimal 6 karakter");
+    throw new Error("Password minimal 8 karakter");
   const role = input.role && isValidRole(input.role) ? input.role : "staff";
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) throw new Error("Email sudah terdaftar");
@@ -117,7 +117,7 @@ export async function updateUser(
   if (patch.name !== undefined) data.name = patch.name.trim() || null;
   if (patch.password !== undefined) {
     if (!isValidPassword(patch.password))
-      throw new Error("Password minimal 6 karakter");
+      throw new Error("Password minimal 8 karakter");
     data.passwordHash = await bcrypt.hash(patch.password, 10);
   }
   if (patch.role !== undefined && isValidRole(patch.role)) data.role = patch.role;
