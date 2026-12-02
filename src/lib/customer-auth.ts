@@ -417,8 +417,13 @@ export async function loginWithGoogle(opts: {
 
   // Find existing customer by googleId OR email.
   // - If found by googleId → returning Google user.
-  // - If found by email (but no googleId) → link Google account
-  //   to existing email/password account.
+  // - If found by email (but no googleId) AND has passwordHash → REJECT
+  //   auto-link. The user must login with password first, then link Google
+  //   from profile page. This prevents account takeover via expired-domain
+  //   email reuse (attacker registers Google Workspace with victim's email,
+  //   Google verifies it, attacker gets auto-linked to victim's account).
+  // - If found by email (but no googleId) AND no passwordHash (Google-only
+  //   account created via older flow) → safe to link.
   // - If not found → create new Customer (Google-only, no password).
   let customer = await db.customer.findFirst({
     where: {
@@ -454,8 +459,17 @@ export async function loginWithGoogle(opts: {
       address: "",
       city: "",
     }).catch(() => {});
-  } else if (!customer.googleId) {
-    // Existing email/password customer — link their Google account.
+  } else if (!customer.googleId && customer.passwordHash) {
+    // VULN #1 FIX: Do NOT auto-link Google to existing password account.
+    // An attacker who controls the email domain (e.g. expired domain
+    // re-registered with Google Workspace) could take over the account.
+    // The legitimate user must login with password first, then link
+    // their Google account from the profile page.
+    throw new Error(
+      "Akun dengan email ini sudah terdaftar. Silakan login dengan password, lalu hubungkan akun Google dari halaman profil."
+    );
+  } else if (!customer.googleId && !customer.passwordHash) {
+    // Existing Google-only customer (no password set) — safe to link.
     customer = await db.customer.update({
       where: { id: customer.id },
       data: { googleId },

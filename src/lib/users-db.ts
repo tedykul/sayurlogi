@@ -119,6 +119,10 @@ export async function updateUser(
     if (!isValidPassword(patch.password))
       throw new Error("Password minimal 8 karakter");
     data.passwordHash = await bcrypt.hash(patch.password, 10);
+    // VULN #3 FIX: Invalidate all sessions for this user when password changes.
+    // Without this, a compromised session remains valid for up to 7 days
+    // even after the password is reset — attacker keeps access.
+    await db.session.deleteMany({ where: { userId: id } }).catch(() => {});
   }
   if (patch.role !== undefined && isValidRole(patch.role)) data.role = patch.role;
   if (patch.isActive !== undefined) data.active = patch.isActive;
